@@ -1,5 +1,3 @@
 
 include "cj.ultimate", "cj.studio.ecm.corelib"
 include "cj.studio.ecm.examples.chip1","cj.studio.ecm.examples.chip2","cj.studio.ecm.examples.test"
-
-include "cj.studio.ecm.llm", "cj.studio.ecm.coding"
