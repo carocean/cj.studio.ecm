@@ -4,6 +4,11 @@ ECM (Electronic Chip Model) is a revolutionary development toolkit designed to r
 
 ---
 
+## Coding and model adapters
+
+See the [ECM Coding Agent and Multi-LLM Adapter guide](cj.studio.ecm.coding/README.md)
+for the offline quickstart, Java integration examples and the current support boundaries.
+
 ## Key Features of ECM
 
 ### 1. Independent Framework

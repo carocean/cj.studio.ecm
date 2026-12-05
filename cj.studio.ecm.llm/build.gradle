@@ -1,0 +1,22 @@
+group = 'cj.studio.ecm'
+
+dependencies {
+    implementation 'com.google.code.gson:gson:2.13.2'
+}
+
+sourceSets {
+    protocolCheck {
+        java.srcDirs = ['checks']
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += output + compileClasspath
+    }
+}
+configurations.protocolCheckImplementation.extendsFrom(configurations.implementation)
+
+task checkModelProtocols(type: JavaExec, dependsOn: protocolCheckClasses) {
+    classpath = sourceSets.protocolCheck.runtimeClasspath
+    main = 'cj.studio.ecm.llm.ModelProtocolCheck'
+}
+check.dependsOn checkModelProtocols
+
+processResources { exclude '**/*.java' }
