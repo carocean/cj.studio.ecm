@@ -62,10 +62,7 @@ public class Assembly implements IAssembly, IAssemblyInfo, IClosable {
             Thread.currentThread().setContextClassLoader(sr);
             return sr;
         }
-        ClassLoader cl = Thread.currentThread().getContextClassLoader();
-        while ((cl instanceof IResource) || (cl instanceof JarClassLoader)) {
-            cl = cl.getParent();
-        }
+        ClassLoader cl = hostContextLoader(Thread.currentThread().getContextClassLoader());
         Thread.currentThread().setContextClassLoader(cl);
         JarClassLoader loader = new JarClassLoader(cl);
         this.pcl = loader;
@@ -83,6 +80,13 @@ public class Assembly implements IAssembly, IAssemblyInfo, IClosable {
          */
         Thread.currentThread().setContextClassLoader(sr);
         return sr;
+    }
+
+    private static ClassLoader hostContextLoader(ClassLoader loader) {
+        while (loader instanceof IResource || loader instanceof JarClassLoader) {
+            loader = loader.getParent();
+        }
+        return loader;
     }
 
     protected IModuleContext createModuleContext(IAssemblyContext context) {
@@ -309,15 +313,35 @@ public class Assembly implements IAssembly, IAssemblyInfo, IClosable {
     }
 
     private void init(ClassLoader parent) {
-        this.resource = this.createResource(parent);
-        Thread.currentThread().setContextClassLoader((ClassLoader) resource);
-        this.resource.load(file);
-        assemblyContext = this.createAssemblyContext(resource);
-        this.moduleContext = this.createModuleContext(assemblyContext);
-        this.workbin = this.createWorkBin(moduleContext);
-        this.providerLinker = new ProviderLinker();
-        this.moduleContext.parent(providerLinker);
-        state = AssemblyState.inited;
+        Thread caller = Thread.currentThread();
+        ClassLoader originalLoader = caller.getContextClassLoader();
+        try {
+            this.resource = this.createResource(parent);
+            Thread.currentThread().setContextClassLoader((ClassLoader) resource);
+            this.resource.load(file);
+            assemblyContext = this.createAssemblyContext(resource);
+            this.moduleContext = this.createModuleContext(assemblyContext);
+            this.workbin = this.createWorkBin(moduleContext);
+            this.providerLinker = new ProviderLinker();
+            this.moduleContext.parent(providerLinker);
+            state = AssemblyState.inited;
+        } catch (RuntimeException | Error failure) {
+            // Keep the host thread usable and close any partially opened chip archive.
+            try {
+                if (resource != null) resource.dispose();
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (cleanupFailure != failure) failure.addSuppressed(cleanupFailure);
+            } finally {
+                resource = null;
+                assemblyContext = null;
+                moduleContext = null;
+                workbin = null;
+                providerLinker = null;
+                pcl = null;
+                caller.setContextClassLoader(originalLoader);
+            }
+            throw failure;
+        }
     }
 
     @Override
@@ -347,10 +371,20 @@ public class Assembly implements IAssembly, IAssemblyInfo, IClosable {
                 if (state == AssemblyState.actived) {
                     stop();
                 }
+                Thread caller = Thread.currentThread();
+                ClassLoader released = (ClassLoader) this.resource;
+                boolean selected = caller.getContextClassLoader() == released;
+                // The resource clears its parent while being disposed.
+                ClassLoader host = selected ? hostContextLoader(released) : null;
                 this.moduleContext.dispose();
                 this.assemblyContext = null;
                 // this.file=null;
                 this.resource.dispose();
+                // Loading selected this loader even when start/stop never ran.
+                // Leave any independently selected context loader alone.
+                if (selected && caller.getContextClassLoader() == released) {
+                    caller.setContextClassLoader(host);
+                }
                 this.resource = null;
                 this.workbin = null;
                 this.entryPoint = null;
@@ -471,6 +505,8 @@ public class Assembly implements IAssembly, IAssemblyInfo, IClosable {
         if (state != AssemblyState.actived) {
             if (state == AssemblyState.unloaded) {
                 load();
+            } else if (state == AssemblyState.inactived) {
+                Thread.currentThread().setContextClassLoader((ClassLoader) resource);
             }
             if (getEntryPoint() != null) {
                 this.entryPoint.load(assemblyContext);
@@ -496,11 +532,8 @@ public class Assembly implements IAssembly, IAssemblyInfo, IClosable {
                 this.entryPoint.stop(assemblyContext);
             this.moduleContext.dispose();
             // ***********以下恢复线程上下文加载器
-            ClassLoader cl = Thread.currentThread().getContextClassLoader();
-            while ((cl instanceof IResource) || (cl instanceof JarClassLoader)) {
-                cl = cl.getParent();
-            }
-            Thread.currentThread().setContextClassLoader(cl);
+            Thread caller = Thread.currentThread();
+            caller.setContextClassLoader(hostContextLoader(caller.getContextClassLoader()));
             // ********end
             this.state = AssemblyState.inactived;
         }
@@ -711,6 +744,8 @@ public class Assembly implements IAssembly, IAssemblyInfo, IClosable {
             for (IChipPlugin a : plugins.values()) {
                 a.unload();
             }
+            activators.clear();
+            plugins.clear();
         }
 
     }
