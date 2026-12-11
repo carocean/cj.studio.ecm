@@ -2,6 +2,17 @@
 
 ECM (Electronic Chip Model) is a revolutionary development toolkit designed to redefine modern distributed systems. By introducing "connection-oriented programming," ECM goes beyond traditional paradigms like object-oriented programming (OOP). Unlike frameworks such as Spring, OSGi, or Node.js, ECM is entirely independent, yet it encompasses and surpasses their core functionalities in a unified, scalable, and dynamic architecture. ECM provides a robust platform with service containers, modular design, and cross-language support, tailored for cloud-native and distributed environments.
 
+## ECM core 2.4.2
+
+This source release fixes serial restart of a Java service backed by Nashorn JSS,
+restores the caller's thread context class loader after a failed chip load,
+and detaches the chip's loader when an unstarted assembly is unloaded.
+The release covers ECM core; the Examples, Gateway, OpenPorts and MIC
+repositories remain separate projects. New artifacts have not been published
+to a Maven repository.
+
+[Run the JDK 8 lifecycle regression](verification/nashorn-lifecycle/README.md).
+
 ---
 
 ## Key Features of ECM
@@ -151,3 +162,9 @@ Otherwise, the type boundaries that belong to the assembly will be loaded into t
 compromising the encapsulation of the assembly.
 
 If a main function is required, encapsulation demands that the caller must be **external** to the assembly.
+
+### Failed-load and serial restart verification (ECM 2.4.2)
+
+See the [JDK 8 Java-to-JSS lifecycle check](verification/nashorn-lifecycle/README.md)
+for failed-load rollback checks and an offline restart test against the public
+ECM Examples source.
