@@ -241,6 +241,13 @@ public class ModuleSite implements IModuleContext, IServiceSite {
         this.container.dispose();
         nameGenerator = new ServiceInstanceNameGenerator();
         IResource resource = context.getResource();
+        if (scriptContainer == null) {
+            // stop() retires the active service scope but leaves the chip loaded.
+            // Rebuild the scope without replacing the existing workbin or service provider.
+            scriptContainer = createScriptContainer(resource.getClassLoader());
+            coreSite = new CoreSite();
+            exotericalResourcePipeline = createExotericalResourcePipeline(resource);
+        }
         IServiceDefinitionScanner scanner = new ServiceDefinitionScanner(this.container, resource);
         AnnotationServiceDefinitionResolver annotationDSresolve = new AnnotationServiceDefinitionResolver();
         IServiceDefinitionResolver jsonDSresolver = new JsonServiceDefinitionResolver();
@@ -385,6 +392,7 @@ public class ModuleSite implements IModuleContext, IServiceSite {
             // this.runtimeServiceInstanceFactory = null;
             this.chipInfo = null;
             this.delegateSite = null;
+            this.serviceContainerMonitors.clear();
             this.scriptContainer = null;
             this.coreSite = null;
         }
